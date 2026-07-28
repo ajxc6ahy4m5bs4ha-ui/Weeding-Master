@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+    <title>草むしりマスター・極</title>
+    <style>
+        /* CSS リセットと基本設定 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #87CEEB; /* 空の色 */
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            touch-action: none;
+        }
+
+        /* 3Dキャンバス */
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* UIレイヤー */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        /* 各画面の共通スタイル */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.4);
+            pointer-events: auto;
+        }
+        .screen.active {
+            display: flex;
+        }
+
+        /* テキストとボタンの装飾 */
+        h1 {
+            font-size: 3.5rem;
+            color: #fff;
+            text-shadow: 0 4px 10px rgba(0,0,0,0.5), 0 0 20px #ffea00;
+            margin-bottom: 10px;
+            text-align: center;
+            font-weight: 900;
+        }
+        
+        #level-display {
+            font-size: 1.8rem;
+            color: #ffd700;
+            font-weight: bold;
+            text-shadow: 0 2px 5px rgba(0,0,0,0.8);
+            margin-bottom: 30px;
+        }
+
+        .message-text {
+            font-size: 4rem;
+            color: #fff;
+            font-weight: bold;
+            text-shadow: 0 4px 10px rgba(0,0,0,0.8);
+            text-align: center;
+            padding: 0 20px;
+        }
+        
+        .story-message {
+            font-size: 1.8rem;
+            color: #fff;
+            font-weight: bold;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.9);
+            text-align: center;
+            max-width: 700px;
+            line-height: 1.6;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 15px;
+            border: 2px solid #ffd700;
+            margin-bottom: 30px;
+        }
+
+        .medium-text {
+            font-size: 2.5rem;
+            color: #fff;
+            margin-bottom: 20px;
+            font-weight: bold;
+            text-shadow: 0 2px 5px rgba(0,0,0,0.8);
+        }
+        .score-text-end {
+            font-size: 2rem;
+            color: #ffd700;
+            margin-bottom: 40px;
+            font-weight: bold;
+            text-shadow: 0 2px 5px rgba(0,0,0,0.8);
+        }
+        
+        button {
+            padding: 15px 50px;
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: white;
+            background-color: #ff3333;
+            border: 3px solid #fff;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            transition: transform 0.1s, background-color 0.2s;
+            pointer-events: auto;
+            margin: 10px 0;
+        }
+        button:active {
+            transform: scale(0.95);
+            background-color: #cc0000;
+        }
+
+        .upgrade-btn {
+            background-color: #007bff;
+        }
+        .upgrade-btn:active {
+            background-color: #0056b3;
+        }
+
+        /* セーブボタン（ホーム画面右下） */
+        #save-btn {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            padding: 12px 35px;
+            font-size: 1.4rem;
+            background-color: #ff4500;
+            z-index: 20;
+            pointer-events: auto;
+        }
+
+        /* コイン表示（ホーム画面・リザルト画面の右上） */
+        .coin-display {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 1.6rem;
+            color: #ffd700;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            background: rgba(0, 0, 0, 0.4);
+            padding: 10px 20px;
+            border-radius: 12px;
+            border: 2px solid #ffd700;
+            z-index: 20;
+            pointer-events: auto;
+        }
+
+        /* HUD (ゲーム中のUI) */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: none;
+        }
+        
+        #score-display {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 1.8rem;
+            color: #fff;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            background: rgba(0, 0, 0, 0.3);
+            padding: 10px 20px;
+            border-radius: 10px;
+        }
+
+        /* ゲージ類（画面上部右側） */
+        #gauges-container {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 280px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 12px;
+            border-radius: 12px;
+        }
+
+        .bar-wrap {
+            width: 100%;
+            background: rgba(0,0,0,0.5);
+            border: 2px solid #fff;
+            border-radius: 12px;
+            height: 22px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #time-bar {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #ff9900, #ffcc00);
+            transition: width 0.1s linear;
+        }
+
+        #combo-bar {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #00ffff, #0066ff);
+            transition: width 0.1s linear;
+        }
+        .bar-label {
+            position: absolute;
+            top: 50%;
+            left: 10px;
+            transform: translateY(-50%);
+            color: #fff;
+            font-size: 0.8rem;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px #000;
+        }
+
+        /* フィーバーUI */
+        #fever-ui {
+            position: absolute;
+            top: 20px;
+            width: 100%;
+            text-align: center;
+            display: none;
+        }
+        #fever-text {
+            display: inline-block;
+            font-size: 2.2rem;
+            color: #ff00ff;
+            font-weight: bold;
+            text-shadow: 0 0 10px #fff, 0 0 20px #ff00ff;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 8px 25px;
+            border-radius: 30px;
+            animation: pulse 0.5s infinite alternate;
+        }
+        @keyframes pulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.1); }
+        }
+
+        /* スマートフォン向け調整 */
+        @media (max-width: 600px) {
+            h1 { font-size: 2.2rem; margin-bottom: 10px; }
+            #level-display { font-size: 1.4rem; margin-bottom: 20px; }
+            .message-text { font-size: 2.5rem; }
+            .story-message { font-size: 1.3rem; padding: 15px; }
+            button { font-size: 1.5rem; padding: 12px 40px; }
+            #score-display { font-size: 1.2rem; top: 10px; left: 10px; padding: 6px 12px; }
+            #gauges-container { top: 10px; right: 10px; width: 200px; padding: 8px; }
+            .bar-wrap { height: 18px; }
+            .bar-label { font-size: 0.7rem; }
+            #fever-text { font-size: 1.5rem; }
+            .coin-display { font-size: 1.2rem; top: 10px; right: 10px; padding: 6px 12px; }
+            #save-btn { bottom: 20px; right: 20px; padding: 10px 25px; font-size: 1.1rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D描画用コンテナ -->
+    <div id="canvas-container"></div>
+
+    <!-- UIレイヤー -->
+    <div id="ui-layer">
+        
+        <!-- ホーム画面 -->
+        <div id="home-screen" class="screen active">
+            <h1>草むしりマスター・極</h1>
+            <div id="level-display">レベル1</div>
+            
+            <div id="coin-home" class="coin-display">コイン: 0</div>
+            
+            <button onclick="startCountdown()">スタート</button>
+            <button id="upgrade-btn" class="upgrade-btn" style="display: none;" onclick="triggerUpgrade()">レベル2にアップグレードする</button>
+            
+            <button id="save-btn" onclick="saveGameData()">セーブ</button>
+        </div>
+
+        <!-- ストーリー・アップグレードメッセージ画面 -->
+        <div id="message-screen" class="screen">
+            <div id="message-text-content" class="story-message">メッセージ</div>
+            <button onclick="closeMessageScreen()">OK</button>
+        </div>
+
+        <!-- カウントダウン画面 -->
+        <div id="countdown-screen" class="screen" style="background: transparent;">
+            <div id="countdown-text" class="message-text">3</div>
+        </div>
+
+        <!-- ゲーム中HUD -->
+        <div id="hud">
+            <div id="score-display">スコア: 0</div>
+            
+            <div id="fever-ui">
+                <div id="fever-text">FEVER! 残り: 10.0秒</div>
+            </div>
+
+            <div id="gauges-container">
+                <div class="bar-wrap" id="combo-wrap">
+                    <div id="combo-bar"></div>
+                    <div class="bar-label">コンボ (6連続でフィーバー)</div>
+                </div>
+                <div class="bar-wrap">
+                    <div id="time-bar"></div>
+                    <div class="bar-label">制限時間</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ゲーム終了画面 (リザルト) -->
+        <div id="result-screen" class="screen">
+            <div id="result-title" class="medium-text">終わり！</div>
+            <div id="final-score" class="score-text-end">スコア: 0</div>
+            <div id="coin-result" class="coin-display">コイン: 0</div>
+            
+            <div id="result-buttons-container">
+                <button id="result-main-btn" onclick="handleResultButton()">ホームに戻る</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Three.js (CDN経由) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // ==========================================
+        // 1. セーブデータと状態管理
+        // ==========================================
+        let gameData = {
+            level: 1, // 1: レベル1, 2: レベル2, 3: レベル3, 4: 最終レベル
+            coins: 0
+        };
+
+        function loadGameData() {
+            const saved = localStorage.getItem('kusamushiri_master_save');
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    gameData.level = parsed.level || 1;
+                    gameData.coins = parsed.coins || 0;
+                } catch(e) {
+                    console.error("セーブデータの読み込みに失敗しました", e);
+                }
+            }
+            updateHomeScreenUI();
+        }
+
+        function saveGameData() {
+            const btn = document.getElementById('save-btn');
+            btn.innerText = "セーブしています。";
+            btn.disabled = true;
+
+            setTimeout(() => {
+                localStorage.setItem('kusamushiri_master_save', JSON.stringify(gameData));
+                btn.innerText = "セーブできました。";
+                setTimeout(() => {
+                    btn.innerText = "セーブ";
+                    btn.disabled = false;
+                }, 1500);
+            }, 500);
+        }
+
+        // ==========================================
+        // 2. Three.js 基本セットアップ
+        // ==========================================
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 1000);
+        camera.position.set(25, 35, 25);
+        camera.lookAt(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+        dirLight.position.set(20, 50, -20);
+        dirLight.castShadow = true;
+        dirLight.shadow.camera.left = -40;
+        dirLight.shadow.camera.right = 40;
+        dirLight.shadow.camera.top = 40;
+        dirLight.shadow.camera.bottom = -40;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        scene.add(dirLight);
+
+        // ==========================================
+        // 3. レベル別デザイン定義
+        // ==========================================
+        const groundGeo = new THREE.PlaneGeometry(200, 200);
+        const groundMesh = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ color: 0x9acd32 }));
+        groundMesh.rotation.x = -Math.PI / 2;
+        groundMesh.receiveShadow = true;
+        scene.add(groundMesh);
+
+        function updateEnvironmentTheme() {
+            const mat = groundMesh.material;
+            if (gameData.level === 1) {
+                mat.color.setHex(0x9acd32); // 黄緑
+            } else if (gameData.level === 2) {
+                mat.color.setHex(0x808080); // 灰色
+            } else if (gameData.level === 3) {
+                mat.color.setHex(0xcc4422); // 秋の赤色
+            } else if (gameData.level === 4) {
+                mat.color.setHex(0xffc0cb); // ピンク色
+            }
+        }
+
+        // 草のカラーバリエーション
+        const grassColorsLevel1 = [0x228B22, 0x32CD32, 0x008000, 0x00FF00, 0x2E8B57];
+        const grassColorsLevel2 = [0x556b2f, 0x696969, 0x708090, 0x4f4f4f, 0x5f9ea0]; // 灰色っぽい緑
+        const grassColorsLevel3 = [0xff8c00, 0xff4500, 0xd2691e, 0xb8860b, 0xcd853f, 0xffa500]; // オレンジ系6パターン
+        const grassColorsLevel4 = grassColorsLevel1; // 最終レベルはレベル1と同じ
+
+        function createGrassModel() {
+            const group = new THREE.Group();
+            let colors = grassColorsLevel1;
+            if (gameData.level === 2) colors = grassColorsLevel2;
+            if (gameData.level === 3) colors = grassColorsLevel3;
+            if (gameData.level === 4) colors = grassColorsLevel4;
+
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            const pattern = Math.floor(Math.random() * 10);
+            
+            const material = new THREE.MeshLambertMaterial({ color: color });
+            
+            const numBlades = 1 + (pattern % 4); 
+            const baseScale = 0.9 + (pattern * 0.08); // 少し大きく調整
+
+            for (let i = 0; i < numBlades; i++) {
+                const height = 2.0 + Math.random() * 1.5;
+                const radius = 0.2 + Math.random() * 0.1;
+                const geo = new THREE.ConeGeometry(radius, height, 5);
+                geo.translate(0, height / 2, 0);
+                
+                const mesh = new THREE.Mesh(geo, material);
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                
+                mesh.rotation.x = (Math.random() - 0.5) * 0.6;
+                mesh.rotation.z = (Math.random() - 0.5) * 0.6;
+                mesh.position.x = (Math.random() - 0.5) * 0.3;
+                mesh.position.z = (Math.random() - 0.5) * 0.3;
+                mesh.scale.setScalar(baseScale);
+                
+                group.add(mesh);
+            }
+
+            // 当たり判定を広めに設定
+            const hitBoxGeo = new THREE.BoxGeometry(3.5, 4.5, 3.5);
+            hitBoxGeo.translate(0, 2.0, 0);
+            const hitBoxMat = new THREE.MeshBasicMaterial({ visible: false });
+            const hitBox = new THREE.Mesh(hitBoxGeo, hitBoxMat);
+            hitBox.userData = { isGrass: true, rootGroup: group };
+            group.add(hitBox);
+
+            return group;
+        }
+
+        let activeGrasses = [];
+        let pullAnimations = [];
+
+        function getGrassCount() {
+            if (gameData.level === 2) {
+                return 40 + 15; // レベル1より15個多い (55個)
+            }
+            return 40; // レベル1, 3, 最終
+        }
+
+        function spawnGrass(xRange = 40, zRange = 40) {
+            const grass = createGrassModel();
+            const rx = (Math.random() - 0.5) * xRange;
+            const rz = (Math.random() - 0.5) * zRange;
+            grass.position.set(rx, 0, rz);
+            
+            grass.scale.setScalar(0.01);
+            grass.userData = { targetScale: 1.0, isSpawning: true };
+            
+            scene.add(grass);
+            activeGrasses.push(grass);
+        }
+
+        function initField() {
+            activeGrasses.forEach(g => scene.remove(g));
+            activeGrasses = [];
+            pullAnimations = [];
+            updateEnvironmentTheme();
+            
+            const count = getGrassCount();
+            for (let i = 0; i < count; i++) {
+                spawnGrass();
+            }
+        }
+
+        // ==========================================
+        // 4. ゲームプレイ状態と入力処理
+        // ==========================================
+        let gameState = 'HOME';
+        let score = 0;
+        let gameTime = 60.0;
+        
+        let comboCount = 0;
+        let comboDecayTimer = 0;
+        const COMBO_DECAY_MAX = 2.0;
+        let isFever = false;
+        let feverTime = 0;
+        const FEVER_DURATION = 10.0;
+
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        let currentTarget = null;
+        let holdStartTime = 0;
+        let startTouchY = 0;
+
+        function getPointerCoords(e) {
+            if (e.changedTouches) {
+                return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+            }
+            return { x: e.clientX, y: e.clientY };
+        }
+
+        function onPointerDown(e) {
+            if (gameState !== 'PLAYING') return;
+            const coords = getPointerCoords(e);
+            startTouchY = coords.y;
+
+            mouse.x = (coords.x / window.innerWidth) * 2 - 1;
+            mouse.y = -(coords.y / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(scene.children, true);
+            
+            const hit = intersects.find(i => i.object.userData && i.object.userData.isGrass);
+            
+            if (hit) {
+                currentTarget = hit.object.userData.rootGroup;
+                holdStartTime = Date.now();
+                
+                if(!currentTarget.userData.isSpawning) {
+                    currentTarget.scale.setScalar(0.7);
+                }
+            }
+        }
+
+        function onPointerUp(e) {
+            if (gameState !== 'PLAYING' || !currentTarget) return;
+            
+            const coords = getPointerCoords(e);
+            const endTouchY = coords.y;
+            const holdDuration = Date.now() - holdStartTime;
+            const swipeDistanceY = startTouchY - endTouchY;
+
+            if (holdDuration >= 300 && swipeDistanceY >= 30) {
+                executePull(currentTarget);
+            } else {
+                if(!currentTarget.userData.isSpawning) {
+                    currentTarget.scale.setScalar(1.0);
+                }
+            }
+            
+            currentTarget = null;
+        }
+
+        window.addEventListener('mousedown', onPointerDown);
+        window.addEventListener('mouseup', onPointerUp);
+        window.addEventListener('touchstart', onPointerDown, { passive: false });
+        window.addEventListener('touchend', onPointerUp, { passive: false });
+
+        function executePull(grassGroup) {
+            activeGrasses = activeGrasses.filter(g => g !== grassGroup);
+            
+            grassGroup.userData.isAnimating = true;
+            pullAnimations.push({ mesh: grassGroup, time: 0 });
+
+            addScore(1);
+            handleCombo();
+
+            if (isFever) {
+                const feverRadius = 8.0;
+                const pos = grassGroup.position;
+                const chainGrasses = [];
+                
+                activeGrasses.forEach(g => {
+                    if (g.position.distanceTo(pos) <= feverRadius) {
+                        chainGrasses.push(g);
+                    }
+                });
+
+                chainGrasses.forEach(g => {
+                    activeGrasses = activeGrasses.filter(ag => ag !== g);
+                    g.userData.isAnimating = true;
+                    pullAnimations.push({ mesh: g, time: 0 });
+                    addScore(1);
+                    scheduleRespawn();
+                });
+            }
+
+            scheduleRespawn();
+        }
+
+        function scheduleRespawn() {
+            setTimeout(() => {
+                if (gameState === 'PLAYING') {
+                    spawnGrass();
+                }
+            }, 1500);
+        }
+
+        function addScore(points) {
+            score += points;
+            document.getElementById('score-display').innerText = `スコア: ${score}`;
+        }
+
+        function handleCombo() {
+            if (isFever) return;
+
+            comboCount++;
+            comboDecayTimer = COMBO_DECAY_MAX;
+
+            if (comboCount >= 6) {
+                isFever = true;
+                feverTime = FEVER_DURATION;
+                comboCount = 0;
+                
+                document.getElementById('combo-wrap').style.display = 'none';
+                document.getElementById('fever-ui').style.display = 'block';
+            }
+            updateComboUI();
+        }
+
+        function updateComboUI() {
+            const comboBar = document.getElementById('combo-bar');
+            const percentage = Math.min((comboCount / 6) * 100, 100);
+            comboBar.style.width = percentage + '%';
+        }
+
+        // ==========================================
+        // 5. UI制御・レベルアップ・エンディング
+        // ==========================================
+        function switchScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            if(screenId) {
+                document.getElementById(screenId).classList.add('active');
+            }
+        }
+
+        function updateHomeScreenUI() {
+            const levelText = document.getElementById('level-display');
+            const upgradeBtn = document.getElementById('upgrade-btn');
+            const coinHome = document.getElementById('coin-home');
+
+            if (gameData.level === 1) {
+                levelText.innerText = "レベル1";
+                if (gameData.coins >= 10000) {
+                    upgradeBtn.style.display = 'block';
+                    upgradeBtn.innerText = "レベル2にアップグレードする";
+                } else {
+                    upgradeBtn.style.display = 'none';
+                }
+            } else if (gameData.level === 2) {
+                levelText.innerText = "レベル2";
+                if (gameData.coins >= 10000) {
+                    upgradeBtn.style.display = 'block';
+                    upgradeBtn.innerText = "レベル3にアップグレードする";
+                } else {
+                    upgradeBtn.style.display = 'none';
+                }
+            } else if (gameData.level === 3) {
+                levelText.innerText = "レベル3";
+                if (gameData.coins >= 10000) {
+                    upgradeBtn.style.display = 'block';
+                    upgradeBtn.innerText = "最終レベルにアップグレード！";
+                } else {
+                    upgradeBtn.style.display = 'none';
+                }
+            } else if (gameData.level === 4) {
+                levelText.innerText = "最終レベル";
+                upgradeBtn.style.display = 'none';
+            }
+
+            // 最終レベル以外ではコインを表示
+            if (gameData.level === 4) {
+                coinHome.style.display = 'none';
+            } else {
+                coinHome.style.display = 'block';
+                coinHome.innerText = `コイン: ${gameData.coins}`;
+            }
+
+            initField();
+        }
+
+        let pendingNextAction = null;
+
+        function showStoryMessage(msg, nextAction) {
+            document.getElementById('message-text-content').innerText = msg;
+            pendingNextAction = nextAction;
+            switchScreen('message-screen');
+        }
+
+        function closeMessageScreen() {
+            switchScreen('home-screen');
+            if (pendingNextAction) {
+                pendingNextAction();
+                pendingNextAction = null;
+            }
+            updateHomeScreenUI();
+        }
+
+        function triggerUpgrade() {
+            if (gameData.level === 1 && gameData.coins >= 10000) {
+                gameData.level = 2;
+                gameData.coins = 1; // 手元には1コインだけ残す
+                saveGameData();
+                showStoryMessage(
+                    "あなたはレベル1から、レベル2にアップグレードされました。この調子でレベルを上げて、ゲームをクリアしてください。",
+                    null
+                );
+            } else if (gameData.level === 2 && gameData.coins >= 10000) {
+                gameData.level = 3;
+                gameData.coins -= 10000;
+                saveGameData();
+                showStoryMessage(
+                    "あなたはレベル2から、レベル3にアップグレードできました。あとレベル3をクリアしたら、最終レベルです。この調子で頑張りましょう。",
+                    null
+                );
+            } else if (gameData.level === 3 && gameData.coins >= 10000) {
+                gameData.level = 4;
+                saveGameData();
+                showStoryMessage(
+                    "あなたは最終レベルまで来ました。これをクリアするとゲームはお終いです。頑張ってください。",
+                    null
+                );
+            }
+        }
+
+        function startCountdown() {
+            switchScreen('countdown-screen');
+            document.getElementById('hud').style.display = 'none';
+            
+            let count = 3;
+            const countText = document.getElementById('countdown-text');
+            countText.innerText = count;
+
+            const interval = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    countText.innerText = count;
+                } else if (count === 0) {
+                    countText.innerText = "スタート！";
+                } else {
+                    clearInterval(interval);
+                    startGame();
+                }
+            }, 1000);
+        }
+
+        function startGame() {
+            switchScreen(null);
+            document.getElementById('hud').style.display = 'block';
+            
+            gameState = 'PLAYING';
+            score = 0;
+            gameTime = 60.0;
+            comboCount = 0;
+            comboDecayTimer = 0;
+            isFever = false;
+            feverTime = 0;
+            
+            document.getElementById('score-display').innerText = `スコア: 0`;
+            document.getElementById('combo-wrap').style.display = 'block';
+            document.getElementById('fever-ui').style.display = 'none';
+            updateComboUI();
+            
+            initField();
+        }
+
+        let isEndingProcess = false;
+
+        function endGame() {
+            gameState = 'RESULT';
+            document.getElementById('hud').style.display = 'none';
+            switchScreen('result-screen');
+            
+            document.getElementById('final-score').innerText = `スコア: ${score}`;
+            
+            const resultTitle = document.getElementById('result-title');
+            const mainBtn = document.getElementById('result-main-btn');
+            const coinResult = document.getElementById('coin-result');
+
+            if (gameData.level === 4) {
+                coinResult.style.display = 'none';
+                if (score >= 260) {
+                    resultTitle.innerText = "おめでとう！";
+                    mainBtn.innerText = "終わり";
+                    isEndingProcess = true;
+                } else {
+                    resultTitle.innerText = "残念！";
+                    mainBtn.innerText = "もう一回！";
+                    isEndingProcess = false;
+                }
+            } else {
+                coinResult.style.display = 'block';
+                resultTitle.innerText = "終わり！";
+                mainBtn.innerText = "ホームに戻る";
+                isEndingProcess = false;
+
+                // コイン加算と上限キャップ処理
+                let earnedCoins = score;
+                if (gameData.level === 1) {
+                    gameData.coins = Math.min(gameData.coins + earnedCoins, 12000);
+                } else {
+                    gameData.coins += earnedCoins;
+                }
+                coinResult.innerText = `コイン: ${gameData.coins}`;
+                saveGameData();
+            }
+        }
+
+        function handleResultButton() {
+            if (gameData.level === 4 && isEndingProcess) {
+                // エンディングメッセージを表示してからレベル1にリセット
+                showStoryMessage(
+                    "あなたは全レベルを攻略しました。おめでとうございます。あなたは草抜きマスターに任命します。",
+                    () => {
+                        gameData.level = 1;
+                        gameData.coins = 0;
+                        saveGameData();
+                    }
+                );
+            } else {
+                switchScreen('home-screen');
+                updateHomeScreenUI();
+            }
+        }
+
+        // ==========================================
+        // 6. メインループ
+        // ==========================================
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = clock.getDelta();
+
+            if (gameState === 'PLAYING') {
+                gameTime -= delta;
+                const timePercentage = Math.max((gameTime / 60) * 100, 0);
+                document.getElementById('time-bar').style.width = timePercentage + '%';
+
+                if (gameTime <= 0) {
+                    endGame();
+                }
+
+                if (!isFever && comboCount > 0) {
+                    comboDecayTimer -= delta;
+                    if (comboDecayTimer <= 0) {
+                        comboCount = 0;
+                        updateComboUI();
+                    }
+                }
+
+                if (isFever) {
+                    feverTime -= delta;
+                    document.getElementById('fever-text').innerText = `FEVER! 残り: ${feverTime.toFixed(1)}秒`;
+                    if (feverTime <= 0) {
+                        isFever = false;
+                        document.getElementById('combo-wrap').style.display = 'block';
+                        document.getElementById('fever-ui').style.display = 'none';
+                        comboCount = 0;
+                        updateComboUI();
+                    }
+                }
+            }
+
+            activeGrasses.forEach(g => {
+                if (g.userData.isSpawning) {
+                    const currentScale = g.scale.x;
+                    if (currentScale < 1.0) {
+                        g.scale.setScalar(currentScale + delta * 5);
+                    } else {
+                        g.scale.setScalar(1.0);
+                        g.userData.isSpawning = false;
+                    }
+                }
+            });
+
+            for (let i = pullAnimations.length - 1; i >= 0; i--) {
+                const anim = pullAnimations[i];
+                anim.time += delta;
+                
+                anim.mesh.position.y += 20 * delta; 
+                const scale = Math.max(0, 1.0 - (anim.time * 4));
+                anim.mesh.scale.setScalar(scale);
+
+                if (anim.time >= 0.25) {
+                    scene.remove(anim.mesh);
+                    pullAnimations.splice(i, 1);
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // 初期化実行
+        loadGameData();
+        animate();
+
+    </script>
+</body>
+</html>
